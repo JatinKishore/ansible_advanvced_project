@@ -1,0 +1,5 @@
+[webservers]
+webserver1 ansible_host=172.82.1.45 ansible_user=root ansible_password=12345 
+webserver2 ansible_host=172.82.1.45 ansible_user=root ansible_password=12345 
+[dbservers]
+dbserver ansible_host=172.82.1.44 ansible_user=root ansible_password=12345

@@ -1,0 +1,14 @@
+---
+### Setup python on all servers
+- name: Setup python on all servers
+  hosts: all
+  strategy: free
+  become: true
+  tasks:
+    - include_tasks: python/tasks/main.yml
+    - include_tasks: db/tasks/main.yml
+      when: "'dbservers' in group_names"
+    - include_tasks: web/tasks/main.yml
+      when: "'webservers' in group_names"
+    
+

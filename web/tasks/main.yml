@@ -1,0 +1,34 @@
+#SPDX-License-Identifier: MIT-0
+---
+# tasks file for web
+
+### Create a simple flask app and run it on webserver
+- name: Setup the webserver
+  hosts: webservers
+  become: true
+  tasks:
+    - name: Install python pkgs
+      ansible.builtin.pip:
+        name:
+          - flask
+          - requests
+          - boto3
+          - PyMySQL
+        state: present
+
+    - name: Copy app code
+      ansible.builtin.copy:
+        src: app.py
+        dest: /opt/app.py
+        mode: "0644"
+
+    - name: Run the app
+      ansible.builtin.shell: "nohup flask run --host=0.0.0.0 --port=5000 > /var/log/flask.log 2>&1 &"
+      environment:
+        FLASK_APP: /opt/app.py
+      args:
+        executable: /bin/bash
+        creates: /var/log/flask.log
+
+
+

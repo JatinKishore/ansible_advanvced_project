@@ -1,0 +1,7 @@
+plugin: amazon.aws.aws_ec2regions
+regions:
+- us-east-1
+filters:
+  tag:Environment: dev
+  instance-state-name : running
+compose:

@@ -1,0 +1,41 @@
+services:
+  localstack:
+    image: localstack/localstack:latest
+    container_name: localstack
+    ports:
+      - "4566:4566"
+    environment:
+      - SERVICES=ec2,s3,iam,vpc
+      - DEBUG=0
+
+  web-node:
+    image: ubuntu:22.04
+    container_name: web-node
+    hostname: web-node
+    volumes:
+      - ./id_ed25519.pub:/tmp/id_ed25519.pub:ro
+    ports:
+      - "2221:22"
+    command: >
+      bash -c "apt-get update &&
+      DEBIAN_FRONTEND=noninteractive apt-get install -y openssh-server python3 sudo &&
+      mkdir -p /var/run/sshd /root/.ssh &&
+      cp /tmp/id_ed25519.pub /root/.ssh/authorized_keys &&
+      chmod 700 /root/.ssh && chmod 600 /root/.ssh/authorized_keys &&
+      /usr/sbin/sshd -D"
+
+  db-node:
+    image: ubuntu:22.04
+    container_name: db-node
+    hostname: db-node
+    volumes:
+      - ./id_ed25519.pub:/tmp/id_ed25519.pub:ro
+    ports:
+      - "2222:22"
+    command: >
+      bash -c "apt-get update &&
+      DEBIAN_FRONTEND=noninteractive apt-get install -y openssh-server python3 sudo &&
+      mkdir -p /var/run/sshd /root/.ssh &&
+      cp /tmp/id_ed25519.pub /root/.ssh/authorized_keys &&
+      chmod 700 /root/.ssh && chmod 600 /root/.ssh/authorized_keys &&
+      /usr/sbin/sshd -D"

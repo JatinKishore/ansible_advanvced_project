@@ -1,0 +1,7 @@
+#SPDX-License-Identifier: MIT-0
+---
+# vars file for db
+ansible_python_interpreter: /usr/bin/python3
+db_name: mydatabase
+db_user: "{{ vault_db_user }}"
+db_user_password: "{{ vault_db_user_password }}"

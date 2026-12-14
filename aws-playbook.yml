@@ -1,0 +1,147 @@
+- name: AWS TASKS
+  hosts: localhost
+  gather_facts: false
+  tasks:
+  ### Create the cloud networking resources
+    - name: create a VPC with dedicated tenancy and a couple of tags
+      amazon.aws.ec2_vpc_net:
+        name: Module_dev2
+        cidr_block: 10.0.0.0/16
+        region: us-east-1
+        tags:
+          module: ec2_vpc_net
+          this: works
+      register: vpc
+
+    - name: Create subnet for webserver servers
+      amazon.aws.ec2_vpc_subnet:
+        state: present
+        vpc_id: "{{ vpc.vpc.id }}"
+        cidr: 10.0.1.16/28
+        tags:
+          Name: Webserver Subnet
+      register: webserver_subnet   
+
+    - name: Create subnet for db servers
+      amazon.aws.ec2_vpc_subnet:
+        state: present
+        vpc_id: "{{ vpc.vpc.id }}"
+        cidr: 10.0.2.16/28
+        tags:
+          Name: Database Subnet
+      register: database_subnet  
+
+    - name: Create Internet gateway
+      amazon.aws.ec2_vpc_igw:
+        vpc_id: "{{ vpc.vpc.id }}"
+        state: present
+      register: igw
+
+    - name: Create new nat gateway and allocate new EIP if a nat gateway does not yet exist in the subnet.
+      amazon.aws.ec2_vpc_nat_gateway:
+        state: present
+        subnet_id: "{{ webserver_subnet.subnet.id }}"
+        wait: true
+        region: us-east-1
+        if_exist_do_not_create: true
+        tags:
+          Name: Internal
+      register: nat_gateway
+
+### setting route tables from subnets to igw and nat
+    - name: Set up public subnet route table
+      amazon.aws.ec2_vpc_route_table:
+        vpc_id: "{{ vpc.vpc.id }}"
+        region: us-east-1
+        tags:
+          Name: Public
+        subnets:
+          - "{{ webserver_subnet.subnet.id }}"
+        routes:
+          - dest: 0.0.0.0/0
+            gateway_id: "{{ igw.gateway_id }}"
+
+    - name: Set up NAT-protected route table
+      amazon.aws.ec2_vpc_route_table:
+        vpc_id: "{{ vpc.vpc.id }}"
+        region: us-east-1
+        tags:
+          Name: Internal
+        subnets:
+          - "{{ database_subnet.subnet.id }}"
+        routes:
+          - dest: 0.0.0.0/0
+            gateway_id: "{{ nat_gateway.nat_gateway_id }}"
+      register: nat_route_table
+
+    - name: sg for webservers
+      amazon.aws.ec2_security_group:
+        name: webservers-sg
+        description: sg with rule descriptions
+        vpc_id: "{{ vpc.vpc.id }}"
+        rules:
+          - proto: tcp
+            ports:
+              - 5000
+            cidr_ip: 0.0.0.0/0
+            rule_desc: allow all on port 5000
+      register: webserver_sg
+
+    - name: sg for dbservers
+      amazon.aws.ec2_security_group:
+        name: dbservers-sg
+        description: sg with rule descriptions
+        vpc_id: "{{ vpc.vpc.id }}"
+        rules:
+          - proto: tcp
+            ports:
+              - 3306
+            group_name: webservers-sg
+            rule_desc: allow MySQL from webservers
+      register: dbserver_sg
+
+  ### Create webservers in the public subnet and the database in the private subnet
+    - name: start an webserver1 instance with a public IP address
+      amazon.aws.ec2_instance:
+        name: "webserver1"
+        key_name: "prod-ssh-key"
+        vpc_subnet_id: "{{ webserver_subnet.subnet.id }}"
+        instance_type: c5.large
+        security_group: "{{ webserver_sg.group_id }}"
+        network_interfaces:
+          - assign_public_ip: true
+        image_id: ami-123456
+        tags:
+          Environment: dev
+          Type: web-server
+    - name: start an webserver2instance with a public IP address
+      amazon.aws.ec2_instance:
+        name: "webserver2"
+        key_name: "prod-ssh-key"
+        vpc_subnet_id: "{{ webserver_subnet.subnet.id }}"
+        instance_type: c5.large
+        security_group: "{{ webserver_sg.group_id }}"
+        network_interfaces:
+          - assign_public_ip: true
+        image_id: ami-123456
+        tags:
+          Environment: dev
+          Type: web-server
+
+    - name: start a database instance in the private subnet
+      amazon.aws.ec2_instance:
+        name: "dbserver1"
+        key_name: "prod-ssh-key"
+        vpc_subnet_id: "{{ database_subnet.subnet.id }}"
+        instance_type: c5.large
+        security_group: "{{ dbserver_sg.group_id }}"
+        image_id: ami-123456
+        tags:
+          Environment: dev
+          Type: database-server
+      register: db_instance
+
+    - name: Show the database private IP for webserver configuration
+      ansible.builtin.debug:
+        msg: "Set DB_HOST to {{ db_instance.instances[0].private_ip_address }} on the webservers."
+

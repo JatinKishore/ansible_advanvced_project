@@ -1,0 +1,51 @@
+#SPDX-License-Identifier: MIT-0
+---
+# defaults file for db
+### install mysql and create db and user
+- name: Setup the database
+  hosts: dbservers
+  become: true
+  tasks:
+    - name: python-pymysql
+      ansible.builtin.pip:
+        name: PyMySQL
+        state: present
+
+    - name: Install mysql server
+      ansible.builtin.apt:
+        name:
+          - mysql-server
+          - mysql-client
+        state: present
+
+    - name: Start mysql service
+      ansible.builtin.service:
+        name: mysql
+        state: started
+        enabled: true
+
+    - name: Create db
+      community.mysql.mysql_db:
+        name: mydatabase
+        state: present
+
+    - name: Create database user with name 'bob' and password '12345' with all database privileges
+      community.mysql.mysql_user:
+        name: "{{ db_user }}"
+        password: "{{ db_user_password }}"
+        priv: "*.*:ALL"
+        state: present
+
+    - name: Create table employees
+      community.mysql.mysql_query:
+        login_user: "{{ db_user }}"
+        login_password: "{{ db_user_password }}"
+        db: mydatabase
+        query: "CREATE TABLE employees (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(255), position VARCHAR(255))"
+
+    - name: Add a Data to db
+      community.mysql.mysql_query:
+        login_user: "{{ db_user }}"
+        login_password: "{{ db_user_password }}"
+        db: mydatabase
+        query: "INSERT INTO employees (name, position) VALUES ('John Doe', 'Software Engineer')"
